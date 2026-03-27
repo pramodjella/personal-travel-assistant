@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AP Tourism AI Assistant</title>
+    <meta name="description"
+        content="AI-powered travel concierge for Andhra Pradesh tourism with real-time data, interactive maps, and bilingual support.">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #6d28d9;
+            --primary-light: #8b5cf6;
+            --primary-dark: #5b21b6;
+            --accent: #f59e0b;
+            --accent-light: #fbbf24;
+            --surface: #ffffff;
+            --surface-alt: #f8f7ff;
+            --bg: #f0eef6;
+            --text: #1e1b4b;
+            --text-secondary: #6b7280;
+            --success: #10b981;
+            --error: #ef4444;
+            --border: #e5e7eb;
+            --shadow: 0 4px 24px rgba(109, 40, 217, 0.08);
+            --shadow-lg: 0 8px 40px rgba(109, 40, 217, 0.12);
+            --radius: 16px;
+            --radius-sm: 10px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans Telugu', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ===== LAYOUT ===== */
+        .app-shell {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .app-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+            z-index: 50;
+            flex-shrink: 0;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .header-brand .logo {
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+        }
+
+        .header-brand h1 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .header-brand .subtitle {
+            font-size: 0.7rem;
+            opacity: 0.8;
+            font-weight: 400;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .header-actions select,
+        .header-actions button {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: white;
+            padding: 0.4rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .header-actions select:hover,
+        .header-actions button:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .header-actions select option {
+            color: #333;
+            background: white;
+        }
+
+        /* ===== MAIN AREA ===== */
+        .main-area {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* ===== CHAT PANEL ===== */
+        .chat-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+            scroll-behavior: smooth;
+        }
+
+        .messages-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .messages-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .messages-container::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 3px;
+        }
+
+        /* ===== MESSAGES ===== */
+        .message-row {
+            display: flex;
+            margin-bottom: 1rem;
+            animation: msgIn 0.3s ease-out;
+        }
+
+        @keyframes msgIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-row.user {
+            justify-content: flex-end;
+        }
+
+        .message-row.assistant {
+            justify-content: flex-start;
+        }
+
+        .message-bubble {
+            max-width: 75%;
+            padding: 1rem 1.25rem;
+            border-radius: var(--radius);
+            line-height: 1.6;
+            font-size: 0.92rem;
+            position: relative;
+            word-wrap: break-word;
+        }
+
+        .message-bubble.user {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message-bubble.assistant {
+            background: var(--surface);
+            color: var(--text);
+            border-bottom-left-radius: 4px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+        }
+
+        .message-bubble.assistant .prose {
+            max-width: none;
+        }
+
+        .message-bubble.assistant h1,
+        .message-bubble.assistant h2,
+        .message-bubble.assistant h3 {
+            color: var(--primary);
+            margin-top: 0.75rem;
+            margin-bottom: 0.4rem;
+        }
+
+        .message-bubble.assistant h1 {
+            font-size: 1.15rem;
+        }
+
+        .message-bubble.assistant h2 {
+            font-size: 1.05rem;
+        }
+
+        .message-bubble.assistant h3 {
+            font-size: 0.95rem;
+        }
+
+        .message-bubble.assistant ul,
+        .message-bubble.assistant ol {
+            padding-left: 1.25rem;
+            margin: 0.4rem 0;
+        }
+
+        .message-bubble.assistant li {
+            margin-bottom: 0.25rem;
+        }
+
+        .message-bubble.assistant strong {
+            color: var(--primary-dark);
+        }
+
+        .message-bubble.assistant a {
+            color: var(--primary);
+            text-decoration: underline;
+        }
+
+        .message-bubble.assistant p {
+            margin-bottom: 0.5rem;
+        }
+
+        .message-bubble.assistant table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.75rem 0;
+            font-size: 0.85rem;
+        }
+
+        .message-bubble.assistant th,
+        .message-bubble.assistant td {
+            padding: 0.4rem 0.6rem;
+            border: 1px solid var(--border);
+            text-align: left;
+        }
+
+        .message-bubble.assistant th {
+            background: var(--surface-alt);
+            font-weight: 600;
+        }
+
+        .message-time {
+            font-size: 0.65rem;
+            opacity: 0.5;
+            margin-top: 0.4rem;
+        }
+
+        /* ===== GROUNDING SOURCES ===== */
+        .grounding-section {
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .grounding-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+        }
+
+        .grounding-toggle:hover {
+            color: var(--primary);
+        }
+
+        .grounding-sources {
+            margin-top: 0.5rem;
+            padding-left: 0.75rem;
+            border-left: 2px solid var(--border);
+        }
+
+        .grounding-sources a {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--primary);
+            text-decoration: none;
+            padding: 0.15rem 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .grounding-sources a:hover {
+            text-decoration: underline;
+        }
+
+        /* ===== MAP ===== */
+        .map-container {
+            width: 100%;
+            height: 400px;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            margin: 0.75rem 0;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            border: 1px solid var(--border);
+        }
+
+        /* ===== ITINERARY CARD ===== */
+        .itinerary-card {
+            background: var(--surface-alt);
+            border: 1px solid #ddd5f5;
+            border-radius: var(--radius-sm);
+            padding: 1rem;
+            margin-top: 0.75rem;
+        }
+
+        .itinerary-card h3 {
+            font-size: 1rem;
+            color: var(--primary-dark);
+            margin-bottom: 0.75rem;
+        }
+
+        .day-card {
+            background: var(--surface);
+            border-radius: 8px;
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .day-card .day-title {
+            font-weight: 700;
+            color: var(--primary);
+            font-size: 0.85rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .day-card .day-desc {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.4rem;
+        }
+
+        .place-chip {
+            display: inline-block;
+            background: #ede9fe;
+            color: var(--primary-dark);
+            font-size: 0.72rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 100px;
+            margin: 0.15rem 0.15rem 0.15rem 0;
+            font-weight: 500;
+        }
+
+        /* ===== RICH ITINERARY ===== */
+        .itin-travel-options {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .travel-option {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.8rem;
+        }
+
+        .travel-option.recommended {
+            border-color: var(--primary-light);
+            background: #f5f3ff;
+        }
+
+        .travel-option .badge {
+            background: var(--primary);
+            color: white;
+            font-size: 0.65rem;
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .day-detail-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.4rem;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            margin-top: 0.3rem;
+        }
+
+        .day-detail-row .icon {
+            flex-shrink: 0;
+            width: 16px;
+            text-align: center;
+        }
+
+        .day-budget-tag {
+            display: inline-block;
+            margin-top: 0.4rem;
+            padding: 0.15rem 0.5rem;
+            background: #ecfdf5;
+            color: #059669;
+            border-radius: 100px;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        /* ===== REPLY CHIPS ===== */
+        .reply-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            margin-top: 0.6rem;
+            padding-top: 0.6rem;
+            border-top: 1px dashed var(--border);
+        }
+
+        .reply-chip {
+            padding: 0.3rem 0.7rem;
+            background: #f5f3ff;
+            border: 1px solid #ddd5f5;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            color: var(--primary-dark);
+        }
+
+        .reply-chip:hover {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* ===== TYPING INDICATOR ===== */
+        .typing-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem 1.25rem;
+            background: var(--surface);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            max-width: 280px;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 4px;
+        }
+
+        .typing-dots span {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            animation: dotBounce 1.4s infinite ease-in-out;
+        }
+
+        .typing-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes dotBounce {
+
+            0%,
+            80%,
+            100% {
+                transform: translateY(0);
+            }
+
+            40% {
+                transform: translateY(-8px);
+            }
+        }
+
+        .typing-status {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+
+        /* ===== INPUT BAR ===== */
+        .input-bar {
+            padding: 0.75rem 1.5rem 1rem;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .input-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--bg);
+            border-radius: 14px;
+            padding: 0.35rem 0.5rem;
+            border: 2px solid var(--border);
+            transition: border-color 0.2s;
+        }
+
+        .input-row:focus-within {
+            border-color: var(--primary-light);
+        }
+
+        .input-row input {
+            flex: 1;
+            border: none;
+            outline: none;
+            background: transparent;
+            padding: 0.6rem 0.5rem;
+            font-size: 0.92rem;
+            font-family: inherit;
+            color: var(--text);
+        }
+
+        .input-row input::placeholder {
+            color: #9ca3af;
+        }
+
+        .icon-btn {
+            width: 38px;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1rem;
+            transition: all 0.2s;
+            background: transparent;
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+
+        .icon-btn:hover {
+            background: #e5e7eb;
+            color: var(--primary);
+        }
+
+        .icon-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+        }
+
+        .send-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .send-btn:disabled {
+            transform: none;
+            opacity: 0.5;
+        }
+
+        .icon-btn.recording {
+            background: var(--error);
+            color: white;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+            }
+
+            50% {
+                box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+            }
+        }
+
+        /* ===== QUICK CHIPS ===== */
+        .quick-chips {
+            display: flex;
+            gap: 0.4rem;
+            margin-top: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .quick-chip {
+            padding: 0.35rem 0.75rem;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            color: var(--text-secondary);
+        }
+
+        .quick-chip:hover {
+            background: #ede9fe;
+            border-color: var(--primary-light);
+            color: var(--primary);
+        }
+
+        /* ===== SIDE PANEL ===== */
+        .side-panel {
+            width: 340px;
+            border-left: 1px solid var(--border);
+            background: var(--surface);
+            overflow-y: auto;
+            flex-shrink: 0;
+            transition: width 0.3s;
+        }
+
+        .side-panel.collapsed {
+            width: 0;
+            overflow: hidden;
+            border: none;
+        }
+
+        .panel-section {
+            padding: 1.25rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .panel-section h3 {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .profile-avatar {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .profile-field {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.4rem 0;
+            font-size: 0.82rem;
+        }
+
+        .profile-field .label {
+            color: var(--text-secondary);
+        }
+
+        .profile-field .value {
+            font-weight: 600;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+        }
+
+        .stat-card {
+            background: var(--surface-alt);
+            border-radius: var(--radius-sm);
+            padding: 0.75rem;
+            text-align: center;
+        }
+
+        .stat-card .number {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .stat-card .label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            margin-top: 0.15rem;
+        }
+
+        /* ===== BOOKING MODAL ===== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            animation: fadeIn 0.2s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .modal-content {
+            background: var(--surface);
+            border-radius: var(--radius);
+            max-width: 560px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 1.25rem 1.5rem;
+            border-radius: var(--radius) var(--radius) 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            font-size: 1.15rem;
+        }
+
+        .modal-header button {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .modal-body label {
+            display: block;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 0.3rem;
+            margin-top: 0.75rem;
+        }
+
+        .modal-body input,
+        .modal-body textarea,
+        .modal-body select {
+            width: 100%;
+            padding: 0.6rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.88rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .modal-body input:focus,
+        .modal-body textarea:focus {
+            border-color: var(--primary-light);
+        }
+
+        .confirm-btn {
+            width: 100%;
+            margin-top: 1.25rem;
+            padding: 0.85rem;
+            background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        /* ===== WELCOME ===== */
+        .welcome-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .welcome-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        .welcome-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .welcome-sub {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            max-width: 420px;
+            line-height: 1.6;
+        }
+
+        .welcome-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1.5rem;
+            justify-content: center;
+        }
+
+        .welcome-chip {
+            padding: 0.5rem 1rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            color: var(--text);
+            box-shadow: var(--shadow);
+        }
+
+        .welcome-chip:hover {
+            border-color: var(--primary-light);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* ===== ITINERARY ACTIONS ===== */
+        .itinerary-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .itin-action-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.55rem 1.1rem;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 600;
+            font-family: inherit;
+            transition: all 0.25s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .itin-action-btn.download {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            color: white;
+        }
+
+        .itin-action-btn.download:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+        }
+
+        .itin-action-btn.email {
+            background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+            color: white;
+        }
+
+        .itin-action-btn.email:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+        }
+
+        .itin-action-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .itin-action-btn .spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .side-panel {
+                display: none;
+            }
+
+            .message-bubble {
+                max-width: 90%;
+            }
+
+            .app-header {
+                padding: 0.5rem 1rem;
+            }
+
+            .header-brand h1 {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        // ==========================================
+        // CONFIG
+        // ==========================================
+        const API_BASE = window.location.origin;
+        const SESSION_ID = 'session_' + (localStorage.getItem('apSessionId') || (() => {
+            const id = Date.now().toString(36) + Math.random().toString(36).substr(2);
+            localStorage.setItem('apSessionId', id);
+            return id;
+        })());
+
+        // ==========================================
+        // TRANSLATIONS
+        // ==========================================
+        const T = {
+            en: {
+                title: "AP Tourism AI Assistant",
+                subtitle: "Powered by Gemini 2.5 Flash",
+                placeholder: "Ask about destinations, hotels, packages in AP...",
+                send: "Send",
+                thinking: "Searching real-time data...",
+                profile: "Profile",
+                analytics: "Stats",
+                sources: "Sources",
+                grounded: "Verified Sources",
+                welcomeTitle: "Namaste! Welcome to AP Tourism",
+                welcomeSub: "I'm your AI travel concierge for Andhra Pradesh. I can plan trips, find hotels, check weather, and help you book — all with real-time data.",
+                newChat: "New Chat",
+                welcomeChips: [
+                    { icon: '🗺️', label: 'Plan Araku trip', msg: 'Plan a 3-day trip to Araku Valley' },
+                    { icon: '🏖️', label: 'Beach resorts', msg: 'Best beach resorts in Vizag' },
+                    { icon: '🛕', label: 'Tirupati darshan', msg: 'How to reach Tirupati and darshan details' },
+                    { icon: '👨‍👩‍👧', label: 'Family weekend', msg: 'Weekend getaway near Vijayawada for family' },
+                ],
+            },
+            te: {
+                title: "AP పర్యాటక AI సహాయకుడు",
+                subtitle: "Gemini 2.5 Flash ద్వారా",
+                placeholder: "AP లో గమ్యస్థానాలు, హోటళ్లు, ప్యాకేజీల గురించి అడగండి...",
+                send: "పంపించు",
+                thinking: "తాజా సమాచారం కోసం శోధిస్తోంది...",
+                profile: "ప్రొఫైల్",
+                analytics: "గణాంకాలు",
+                sources: "మూలాలు",
+                grounded: "ధృవీకరించిన మూలాలు",
+                welcomeTitle: "నమస్తే! AP పర్యాటకానికి స్వాగతం",
+                welcomeSub: "ఆంధ్రప్రదేశ్ కోసం మీ AI ట్రావెల్ కన్సీర్జ్. ట్రిప్‌లు ప్లాన్ చేయడం, హోటళ్లు కనుగొనడం, వాతావరణం తనిఖీ చేయడం మరియు బుక్ చేయడంలో సహాయపడతాను.",
+                newChat: "కొత్త చాట్",
+                welcomeChips: [
+                    { icon: '🗺️', label: 'అరకు ట్రిప్ ప్లాన్', msg: 'అరకు లోయకు 3 రోజుల ట్రిప్ ప్లాన్ చేయండి' },
+                    { icon: '🏖️', label: 'బీచ్ రిసార్ట్‌లు', msg: 'విశాఖపట్నంలో ఉత్తమ బీచ్ రిసార్ట్‌లు' },
+                    { icon: '🛕', label: 'తిరుపతి దర్శనం', msg: 'తిరుపతి ఎలా చేరుకోవాలి మరియు దర్శన వివరాలు' },
+                    { icon: '👨‍👩‍👧', label: 'కుటుంబ వీకెండ్', msg: 'విజయవాడ సమీపంలో కుటుంబం కోసం వీకెండ్ గెటవే' },
+                ],
+            }
+        };
+
+        // ==========================================
+        // MAP COMPONENT — Day-wise Colored Routes + Travel Times
+        // ==========================================
+        const DAY_COLORS = [
+            '#2563eb', // Day 1 — Blue
+            '#dc2626', // Day 2 — Red
+            '#059669', // Day 3 — Green
+            '#d97706', // Day 4 — Amber
+            '#7c3aed', // Day 5 — Purple
+            '#db2777', // Day 6 — Pink
+            '#0891b2', // Day 7 — Cyan
+        ];
+
+        const TripMap = ({ waypoints, itinerary, mapsApiKey }) => {
+            const mapRef = useRef(null);
+            const [mapLoaded, setMapLoaded] = useState(false);
+            const [error, setError] = useState(null);
+
+            useEffect(() => {
+                if (!window.google) {
+                    const script = document.createElement('script');
+                    script.src = `https://maps.googleapis.com/maps/api/js?key=${mapsApiKey}&libraries=places`;
+                    script.async = true;
+                    script.onload = () => setMapLoaded(true);
+                    script.onerror = () => setError('Failed to load Google Maps');
+                    document.head.appendChild(script);
+                } else {
+                    setMapLoaded(true);
+                }
+            }, [mapsApiKey]);
+
+            useEffect(() => {
+                if (!mapLoaded || !waypoints || waypoints.length === 0) return;
+
+                const map = new google.maps.Map(mapRef.current, {
+                    zoom: 7,
+                    center: { lat: 16.5062, lng: 80.6480 },
+                    styles: [
+                        { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] }
+                    ]
+                });
+
+                const directionsService = new google.maps.DirectionsService();
+                const infoWindow = new google.maps.InfoWindow();
+                const bounds = new google.maps.LatLngBounds();
+
+                // Build day-wise segments from itinerary
+                const days = itinerary?.days || [];
+                const segments = [];
+
+                if (days.length > 0) {
+                    // Use day_waypoints from each day if available, else fallback to places
+                    const startCity = itinerary.starting_point || waypoints[0];
+
+                    days.forEach((day, idx) => {
+                        const dayStops = day.day_waypoints?.length > 0
+                            ? day.day_waypoints
+                            : day.places || [];
+                        if (dayStops.length >= 2) {
+                            segments.push({
+                                dayNum: day.day || idx + 1,
+                                title: day.title || `Day ${day.day || idx + 1}`,
+                                stops: dayStops,
+                                color: DAY_COLORS[idx % DAY_COLORS.length]
+                            });
+                        } else if (dayStops.length === 1) {
+                            // Single stop day — just add a marker
+                            segments.push({
+                                dayNum: day.day || idx + 1,
+                                title: day.title || `Day ${day.day || idx + 1}`,
+                                stops: dayStops,
+                                color: DAY_COLORS[idx % DAY_COLORS.length],
+                                singleStop: true
+                            });
+                        }
+                    });
+                }
+
+                // If no day-wise segments, fall back to whole-route rendering
+                if (segments.length === 0 && waypoints.length >= 2) {
+                    segments.push({
+                        dayNum: 0,
+                        title: 'Full Route',
+                        stops: waypoints,
+                        color: '#2563eb'
+                    });
+                }
+
+                // Detect if the last waypoint returns to start (round trip)
+                const startCity = itinerary?.starting_point || waypoints[0];
+                const lastWp = waypoints[waypoints.length - 1];
+                const isRoundTrip = startCity && lastWp &&
+                    startCity.toLowerCase().replace(/[^a-z]/g, '') === lastWp.toLowerCase().replace(/[^a-z]/g, '');
+
+                // Track global stop numbering for markers
+                let globalStopNum = 1;
+
+                // Render each segment
+                segments.forEach((seg, segIdx) => {
+                    // Determine if this is the return leg (last segment going back to start)
+                    const isReturnLeg = isRoundTrip && segIdx === segments.length - 1 &&
+                        segments.length > 1 && seg.stops.length >= 2 &&
+                        seg.stops[seg.stops.length - 1].toLowerCase().replace(/[^a-z]/g, '') === startCity.toLowerCase().replace(/[^a-z]/g, '');
+
+                    if (seg.singleStop) {
+                        // Geocode and add marker for single-stop day
+                        const geocoder = new google.maps.Geocoder();
+                        geocoder.geocode({ address: seg.stops[0] + ', Andhra Pradesh, India' }, (results, status) => {
+                            if (status === 'OK' && results[0]) {
+                                const pos = results[0].geometry.location;
+                                bounds.extend(pos);
+                                const marker = new google.maps.Marker({
+                                    position: pos,
+                                    map,
+                                    label: { text: `${globalStopNum}`, color: 'white', fontWeight: 'bold', fontSize: '11px' },
+                                    icon: {
+                                        path: google.maps.SymbolPath.CIRCLE,
+                                        fillColor: seg.color, fillOpacity: 1,
+                                        strokeColor: 'white', strokeWeight: 2, scale: 16
+                                    },
+                                    title: `Stop ${globalStopNum}: ${seg.stops[0]}`
+                                });
+                                globalStopNum++;
+                                marker.addListener('click', () => {
+                                    infoWindow.setContent(`<div style="font-family:sans-serif;padding:6px"><strong style="color:${seg.color}">Day ${seg.dayNum}</strong><br>${seg.title}<br><em>${seg.stops[0]}</em></div>`);
+                                    infoWindow.open(map, marker);
+                                });
+                                map.fitBounds(bounds);
+                            }
+                        });
+                        return;
+                    }
+
+                    const origin = seg.stops[0] + ', Andhra Pradesh, India';
+                    const destination = seg.stops[seg.stops.length - 1] + ', Andhra Pradesh, India';
+                    const midWaypoints = seg.stops.slice(1, -1).map(wp => ({
+                        location: wp + ', Andhra Pradesh, India',
+                        stopover: true
+                    }));
+
+                    // Different line styles for outbound vs return
+                    const polylineOpts = isReturnLeg
+                        ? {
+                            strokeColor: '#6b7280', strokeWeight: 4, strokeOpacity: 0.6,
+                            icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeWeight: 3, scale: 3 }, offset: '0', repeat: '16px' }]
+                        }
+                        : { strokeColor: seg.color, strokeWeight: 5, strokeOpacity: 0.85 };
+
+                    const renderer = new google.maps.DirectionsRenderer({
+                        map,
+                        suppressMarkers: true,
+                        polylineOptions: polylineOpts,
+                        preserveViewport: true
+                    });
+
+                    directionsService.route({
+                        origin, destination,
+                        waypoints: midWaypoints,
+                        travelMode: google.maps.TravelMode.DRIVING
+                    }, (result, status) => {
+                        if (status === 'OK') {
+                            renderer.setDirections(result);
+
+                            const legs = result.routes[0].legs;
+                            legs.forEach((leg, legIdx) => {
+                                const pos = leg.start_location;
+                                bounds.extend(pos);
+
+                                const stopName = seg.stops[legIdx];
+                                const isStartPoint = segIdx === 0 && legIdx === 0;
+
+                                // Start point gets a special green marker
+                                let markerIcon, markerLabel;
+                                if (isStartPoint) {
+                                    markerLabel = { text: 'S', color: 'white', fontWeight: 'bold', fontSize: '12px' };
+                                    markerIcon = {
+                                        path: google.maps.SymbolPath.CIRCLE,
+                                        fillColor: '#16a34a', fillOpacity: 1,
+                                        strokeColor: 'white', strokeWeight: 3, scale: 18
+                                    };
+                                } else if (isReturnLeg) {
+                                    markerLabel = { text: `${globalStopNum}`, color: 'white', fontWeight: 'bold', fontSize: '10px' };
+                                    markerIcon = {
+                                        path: google.maps.SymbolPath.CIRCLE,
+                                        fillColor: '#6b7280', fillOpacity: 0.8,
+                                        strokeColor: 'white', strokeWeight: 2, scale: 13
+                                    };
+                                    globalStopNum++;
+                                } else {
+                                    markerLabel = { text: `${globalStopNum}`, color: 'white', fontWeight: 'bold', fontSize: '10px' };
+                                    markerIcon = {
+                                        path: google.maps.SymbolPath.CIRCLE,
+                                        fillColor: seg.color, fillOpacity: 1,
+                                        strokeColor: 'white', strokeWeight: 2, scale: 15
+                                    };
+                                    globalStopNum++;
+                                }
+
+                                const marker = new google.maps.Marker({
+                                    position: pos, map,
+                                    label: markerLabel,
+                                    icon: markerIcon,
+                                    title: `${isStartPoint ? '🏠 Start' : 'Stop'}: ${stopName}`,
+                                    zIndex: isStartPoint ? 100 : 50
+                                });
+
+                                marker.addListener('click', () => {
+                                    const nextStop = seg.stops[legIdx + 1] || 'End';
+                                    const dirLabel = isReturnLeg ? '🔙 Return' : `Day ${seg.dayNum}`;
+                                    infoWindow.setContent(
+                                        `<div style="font-family:sans-serif;padding:6px;min-width:160px">
+                                            <strong style="color:${isReturnLeg ? '#6b7280' : seg.color}">${dirLabel}</strong> — ${seg.title}<br>
+                                            <strong>${isStartPoint ? '🏠 ' : ''}${stopName}</strong><br>
+                                            <span style="color:#666">→ ${nextStop}</span><br>
+                                            <span style="font-size:0.85em">🚗 ${leg.distance.text} · ⏱️ ${leg.duration.text}</span>
+                                        </div>`
+                                    );
+                                    infoWindow.open(map, marker);
+                                });
+                            });
+
+                            // Last stop marker of this segment
+                            const lastLeg = legs[legs.length - 1];
+                            const lastPos = lastLeg.end_location;
+                            bounds.extend(lastPos);
+
+                            const isEndMarker = segIdx === segments.length - 1;
+                            const lastStopName = seg.stops[seg.stops.length - 1];
+
+                            let endIcon, endLabel;
+                            if (isRoundTrip && isReturnLeg) {
+                                // Returning to start — show a home/finish marker
+                                endLabel = { text: 'S', color: 'white', fontWeight: 'bold', fontSize: '12px' };
+                                endIcon = {
+                                    path: google.maps.SymbolPath.CIRCLE,
+                                    fillColor: '#16a34a', fillOpacity: 1,
+                                    strokeColor: '#fbbf24', strokeWeight: 4, scale: 18
+                                };
+                            } else if (isEndMarker) {
+                                endLabel = { text: 'E', color: 'white', fontWeight: 'bold', fontSize: '12px' };
+                                endIcon = {
+                                    path: google.maps.SymbolPath.CIRCLE,
+                                    fillColor: '#dc2626', fillOpacity: 1,
+                                    strokeColor: 'white', strokeWeight: 3, scale: 18
+                                };
+                            } else {
+                                endLabel = { text: `${globalStopNum}`, color: 'white', fontWeight: 'bold', fontSize: '10px' };
+                                endIcon = {
+                                    path: google.maps.SymbolPath.CIRCLE,
+                                    fillColor: seg.color, fillOpacity: 1,
+                                    strokeColor: 'white', strokeWeight: 2, scale: 15
+                                };
+                                globalStopNum++;
+                            }
+
+                            const lastMarker = new google.maps.Marker({
+                                position: lastPos, map,
+                                label: endLabel,
+                                icon: endIcon,
+                                title: `${isEndMarker ? '🏁 End' : 'Stop'}: ${lastStopName}`,
+                                zIndex: isEndMarker ? 100 : 50
+                            });
+                            lastMarker.addListener('click', () => {
+                                const label = isRoundTrip && isReturnLeg ? '🏠 Back Home' : isEndMarker ? '🏁 Final Stop' : seg.title;
+                                infoWindow.setContent(
+                                    `<div style="font-family:sans-serif;padding:6px">
+                                        <strong style="color:${isReturnLeg ? '#6b7280' : seg.color}">${label}</strong><br>
+                                        <strong>${lastStopName}</strong>
+                                        ${isRoundTrip && isReturnLeg ? '<br><em style="color:#16a34a">Trip Complete! 🎉</em>' : ''}
+                                    </div>`
+                                );
+                                infoWindow.open(map, lastMarker);
+                            });
+
+                            map.fitBounds(bounds);
+                        }
+                    });
+                });
+
+            }, [mapLoaded, waypoints, itinerary]);
+
+            if (!mapsApiKey) return null;
+            if (error) return <div style={{ padding: '1rem', color: 'var(--error)' }}>{error}</div>;
+            if (!waypoints?.length) return null;
+
+            // Build day legend
+            const days = itinerary?.days || [];
+            const legendDays = days.length > 0 ? days : [{ day: 0, title: 'Route' }];
+
+            // Detect round trip for legend
+            const startCity = itinerary?.starting_point || waypoints[0];
+            const lastWp = waypoints[waypoints.length - 1];
+            const showReturnLegend = startCity && lastWp &&
+                startCity.toLowerCase().replace(/[^a-z]/g, '') === lastWp.toLowerCase().replace(/[^a-z]/g, '');
+
+            return (
+                <div style={{ position: 'relative' }}>
+                    <div className="map-container" ref={mapRef} />
+                    <div style={{
+                        position: 'absolute', top: 10, left: 10, background: 'white', padding: '8px 12px',
+                        borderRadius: '8px', boxShadow: '0 2px 10px rgba(0,0,0,0.18)', fontSize: '0.72rem', zIndex: 10,
+                        maxWidth: '200px'
+                    }}>
+                        {/* Marker legend */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4, fontWeight: 600, fontSize: '0.68rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                            📍 Route Legend
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
+                            <span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: '50%', background: '#16a34a', color: 'white', fontSize: '8px', fontWeight: 'bold', textAlign: 'center', lineHeight: '14px' }}>S</span>
+                            <span>Start Point</span>
+                        </div>
+                        {legendDays.map((d, i) => (
+                            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
+                                <span style={{ display: 'inline-block', width: 20, height: 4, borderRadius: '2px', background: DAY_COLORS[i % DAY_COLORS.length] }} />
+                                <span>Day {d.day || i + 1}{d.title ? `: ${d.title}` : ''}</span>
+                            </div>
+                        ))}
+                        {showReturnLegend && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
+                                <span style={{ display: 'inline-block', width: 20, height: 0, borderTop: '3px dashed #6b7280' }} />
+                                <span style={{ color: '#6b7280' }}>Return Trip</span>
+                            </div>
+                        )}
+                        <div style={{ borderTop: '1px solid #eee', marginTop: 4, paddingTop: 4, color: '#94a3b8', fontSize: '0.62rem' }}>
+                            Numbered stops · Click for details
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ==========================================
+        // PDF GENERATION
+        // ==========================================
+        function generateItineraryHTML(itinerary, responseText, profile) {
+            const days = itinerary.days || [];
+            const travel = itinerary.travel_to_destination || [];
+            const essentials = itinerary.traveler_essentials || {};
+            const now = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+
+            let html = `
+            <div style="font-family: 'Inter', 'Segoe UI', sans-serif; color: #1e293b; line-height: 1.6; max-width: 800px; margin: 0 auto;">
+                <!-- Header -->
+                <div style="background: linear-gradient(135deg, #6d28d9, #5b21b6); color: white; padding: 28px 32px; border-radius: 12px; margin-bottom: 24px; text-align: center;">
+                    <div style="font-size: 28px; margin-bottom: 4px;">🏛️</div>
+                    <div style="font-size: 22px; font-weight: 800; letter-spacing: -0.5px;">AP Tourism</div>
+                    <div style="font-size: 11px; opacity: 0.8; margin-top: 2px;">AI-Powered Travel Itinerary</div>
+                </div>
+
+                <!-- Trip Title -->
+                <div style="background: #f5f3ff; border: 1px solid #ddd5f5; border-radius: 10px; padding: 20px 24px; margin-bottom: 20px;">
+                    <div style="font-size: 18px; font-weight: 700; color: #5b21b6;">${itinerary.title || 'Your Trip Plan'}</div>
+                    ${itinerary.starting_point ? `<div style="font-size: 13px; color: #64748b; margin-top: 4px;">📍 From: <strong>${itinerary.starting_point}</strong> → ${itinerary.destination || ''}</div>` : ''}
+                    ${itinerary.total_budget ? `<div style="font-size: 13px; color: #059669; margin-top: 4px; font-weight: 600;">💰 Est. Budget: ${itinerary.total_budget}</div>` : ''}
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 6px;">Generated on ${now}</div>
+                </div>`;
+
+            // Travel Options
+            if (travel.length > 0) {
+                html += `
+                <div style="margin-bottom: 20px;">
+                    <div style="font-size: 14px; font-weight: 700; color: #5b21b6; margin-bottom: 10px;">🚆 Getting There</div>`;
+                travel.forEach(opt => {
+                    const icon = opt.mode === 'Train' ? '🚂' : opt.mode === 'Flight' ? '✈️' : opt.mode === 'Bus' ? '🚌' : '🚗';
+                    html += `
+                    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: ${opt.recommended ? '#f5f3ff' : '#f8fafc'}; border: 1px solid ${opt.recommended ? '#c4b5fd' : '#e2e8f0'}; border-radius: 8px; margin-bottom: 6px; font-size: 13px;">
+                        <span>${icon}</span>
+                        <span style="flex:1"><strong>${opt.details || opt.mode}</strong> · ${opt.duration || ''} · ${opt.cost || ''}</span>
+                        ${opt.recommended ? '<span style="background:#6d28d9;color:white;font-size:10px;padding:2px 8px;border-radius:4px;font-weight:600;">Best</span>' : ''}
+                    </div>`;
+                });
+                html += `</div>`;
+            }
+
+            // Day-wise Plan
+            days.forEach((day, idx) => {
+                const color = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2'][idx % 7];
+                html += `
+                <div style="background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; border-left: 4px solid ${color};">
+                    <div style="font-size: 15px; font-weight: 700; color: ${color}; margin-bottom: 6px;">Day ${day.day || idx + 1}${day.title ? ': ' + day.title : ''}</div>
+                    ${day.description ? `<div style="font-size: 12.5px; color: #64748b; margin-bottom: 8px;">${day.description}</div>` : ''}`;
+
+                // Places
+                if (day.places?.length) {
+                    html += `<div style="margin-bottom: 8px;">`;
+                    day.places.forEach(p => {
+                        html += `<span style="display:inline-block;background:#ede9fe;color:#5b21b6;font-size:11px;padding:3px 10px;border-radius:100px;margin:2px 3px 2px 0;font-weight:500;">${p}</span>`;
+                    });
+                    html += `</div>`;
+                }
+
+                // Hotel
+                if (day.accommodation) {
+                    html += `<div style="font-size: 12.5px; color: #475569; margin-top: 6px;">🏨 <strong>${day.accommodation.name}</strong> ${day.accommodation.rating ? '★' + day.accommodation.rating : ''} · ${day.accommodation.cost || ''}</div>`;
+                    if (day.accommodation.key_facilities) {
+                        html += `<div style="font-size: 11px; color: #94a3b8; margin-left: 22px;">Facilities: ${day.accommodation.key_facilities}</div>`;
+                    }
+                }
+
+                // Meals
+                if (day.meals?.length) {
+                    day.meals.forEach(meal => {
+                        const mealIcon = meal.type === 'Breakfast' ? '☕' : meal.type === 'Lunch' ? '🍛' : '🍽️';
+                        html += `<div style="font-size: 12.5px; color: #475569; margin-top: 4px;">${mealIcon} ${meal.type}: <strong>${meal.restaurant}</strong> ${meal.rating ? '★' + meal.rating : ''} ${meal.specialty ? '· ' + meal.specialty : ''} · ${meal.cost || ''}</div>`;
+                    });
+                }
+
+                // Transport
+                if (day.local_transport) {
+                    html += `<div style="font-size: 12.5px; color: #475569; margin-top: 4px;">🚕 ${day.local_transport}</div>`;
+                }
+
+                // Day Budget
+                if (day.day_budget) {
+                    html += `<div style="display:inline-block;margin-top:8px;padding:3px 10px;background:#ecfdf5;color:#059669;border-radius:100px;font-size:11px;font-weight:600;">💰 ${day.day_budget}</div>`;
+                }
+
+                html += `</div>`;
+            });
+
+            // Traveler Essentials
+            if (essentials.weather || essentials.packing_tips?.length || essentials.emergency_contacts || essentials.health_tips) {
+                html += `
+                <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 16px 20px; margin-bottom: 20px;">
+                    <div style="font-size: 14px; font-weight: 700; color: #92400e; margin-bottom: 8px;">📋 Traveler Essentials</div>
+                    ${essentials.weather ? `<div style="font-size: 12.5px; color: #78350f; margin-top: 4px;">🌤️ Weather: ${essentials.weather}</div>` : ''}
+                    ${essentials.packing_tips?.length ? `<div style="font-size: 12.5px; color: #78350f; margin-top: 4px;">🎒 Pack: ${essentials.packing_tips.join(', ')}</div>` : ''}
+                    ${essentials.health_tips ? `<div style="font-size: 12.5px; color: #78350f; margin-top: 4px;">🏥 Health: ${essentials.health_tips}</div>` : ''}
+                    ${essentials.emergency_contacts ? `<div style="font-size: 12.5px; color: #78350f; margin-top: 4px;">📞 Emergency: ${essentials.emergency_contacts}</div>` : ''}
+                </div>`;
+            }
+
+            // Footer
+            html += `
+                <div style="text-align: center; padding: 16px; border-top: 1px solid #e2e8f0; margin-top: 20px; font-size: 11px; color: #94a3b8;">
+                    <div>Generated by <strong style="color: #6d28d9;">AP Tourism AI Assistant</strong></div>
+                    <div style="margin-top: 2px;">tourism.ap.gov.in · aptourism.gov.in</div>
+                    <div style="margin-top: 4px;">Tourist Helpline: 1800-425-0037</div>
+                </div>
+            </div>`;
+
+            return html;
+        }
+
+        async function handleDownloadPDF(itinerary, responseText, profile) {
+            const html = generateItineraryHTML(itinerary, responseText, profile);
+            const container = document.createElement('div');
+            container.innerHTML = html;
+            container.style.padding = '10px';
+            document.body.appendChild(container);
+
+            const dest = (itinerary.destination || itinerary.title || 'Trip').replace(/[^a-zA-Z0-9]/g, '_').substring(0, 30);
+            const dateStr = new Date().toISOString().slice(0, 10);
+            const filename = `AP_Tourism_${dest}_${dateStr}.pdf`;
+
+            try {
+                await html2pdf().set({
+                    margin: [10, 10, 10, 10],
+                    filename: filename,
+                    image: { type: 'jpeg', quality: 0.95 },
+                    html2canvas: { scale: 2, useCORS: true, logging: false },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+                }).from(container).save();
+            } finally {
+                document.body.removeChild(container);
+            }
+        }
+
+        // ==========================================
+        // REPLY CHIP MAPPER
+        // ==========================================
+        const ACTION_CHIPS = {
+            book_hotel: { icon: '🏨', label: 'Book this hotel', msg: 'Help me book the recommended hotel' },
+            book_train: { icon: '🚂', label: 'Book train', msg: 'Help me book the recommended train' },
+            book_flight: { icon: '✈️', label: 'Book flight', msg: 'Help me book a flight' },
+            show_map: { icon: '🗺️', label: 'Show on map', msg: 'Show this on the map' },
+            save_itinerary: { icon: '💾', label: 'Save plan', msg: 'Save this itinerary for me' },
+            change_hotel: { icon: '🔄', label: 'Different hotel', msg: 'Suggest a different hotel' },
+            add_day: { icon: '➕', label: 'Add a day', msg: 'Add one more day to this trip' },
+            shorten: { icon: '✂️', label: 'Shorten trip', msg: 'Can you shorten this to fewer days?' },
+            cheaper: { icon: '💰', label: 'Cheaper options', msg: 'Show me cheaper alternatives' },
+            more_details: { icon: '📋', label: 'More details', msg: 'Tell me more about this place' },
+        };
+
+        // ==========================================
+        // MAIN APP
+        // ==========================================
+        function App() {
+            const [messages, setMessages] = useState([]);
+            const [input, setInput] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [language, setLanguage] = useState('en');
+            const [mapsApiKey, setMapsApiKey] = useState(null);
+            const [profile, setProfile] = useState({ interests: [], pastTrips: [] });
+            const [showSidePanel, setShowSidePanel] = useState(false);
+            const [isRecording, setIsRecording] = useState(false);
+            const [agentStatus, setAgentStatus] = useState('');
+            const messagesEndRef = useRef(null);
+            const recognitionRef = useRef(null);
+            const t = T[language];
+
+            // Fetch config on mount
+            useEffect(() => {
+                fetch(`${API_BASE}/api/config`)
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.mapsApiKey) setMapsApiKey(data.mapsApiKey);
+                    })
+                    .catch(() => { });
+            }, []);
+
+            // Scroll to bottom
+            useEffect(() => {
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, [messages, loading]);
+
+            // Speech recognition setup
+            useEffect(() => {
+                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (SR) {
+                    const recognition = new SR();
+                    recognition.continuous = false;
+                    recognition.interimResults = false;
+                    recognition.onresult = (event) => {
+                        const transcript = event.results[0][0].transcript;
+                        setInput(prev => prev + transcript);
+                        setIsRecording(false);
+                    };
+                    recognition.onerror = () => setIsRecording(false);
+                    recognition.onend = () => setIsRecording(false);
+                    recognitionRef.current = recognition;
+                }
+            }, []);
+
+            const toggleRecording = () => {
+                if (!recognitionRef.current) return;
+                if (isRecording) {
+                    recognitionRef.current.stop();
+                    setIsRecording(false);
+                } else {
+                    recognitionRef.current.lang = language === 'te' ? 'te-IN' : 'en-IN';
+                    recognitionRef.current.start();
+                    setIsRecording(true);
+                }
+            };
+
+            const speakText = (text) => {
+                if (!window.speechSynthesis) return;
+                window.speechSynthesis.cancel();
+                const clean = text.replace(/[#*_`\[\]()>|]/g, '').replace(/\{[\s\S]*?\}/g, '');
+                const utt = new SpeechSynthesisUtterance(clean.substring(0, 500));
+                utt.lang = language === 'te' ? 'te-IN' : 'en-IN';
+                utt.rate = 0.95;
+                window.speechSynthesis.speak(utt);
+            };
+
+            // Send message
+            const handleSend = async (overrideMsg) => {
+                const msg = overrideMsg || input.trim();
+                if (!msg) return;
+
+                setMessages(prev => [...prev, {
+                    role: 'user',
+                    content: msg,
+                    timestamp: new Date(),
+                }]);
+                setInput('');
+                setLoading(true);
+                setAgentStatus(language === 'te' ? 'తాజా సమాచారం కోసం శోధిస్తోంది...' : 'Searching real-time data...');
+
+                try {
+                    const resp = await fetch(`${API_BASE}/api/chat`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            message: msg,
+                            sessionId: SESSION_ID,
+                            language: language,
+                        }),
+                    });
+
+                    const data = await resp.json();
+
+                    if (!resp.ok) {
+                        throw new Error(data.details || data.error || 'Request failed');
+                    }
+
+                    // Update profile from session
+                    if (data.session?.profile) {
+                        setProfile(data.session.profile);
+                    }
+
+                    // Update maps key if returned
+                    if (data.mapConfig?.apiKey && !mapsApiKey) {
+                        setMapsApiKey(data.mapConfig.apiKey);
+                    }
+
+                    // Extract structured data
+                    const structured = data.structured || {};
+                    const itinerary = structured.itinerary || null;
+                    const waypoints = structured.waypoints || [];
+
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: data.response,
+                        timestamp: new Date(),
+                        grounding: data.grounding,
+                        itinerary,
+                        waypoints,
+                        structured,
+                    }]);
+
+                } catch (error) {
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: `**Connection Error:** ${error.message}\n\nPlease make sure the backend server is running at \`${API_BASE}\`.`,
+                        timestamp: new Date(),
+                    }]);
+                }
+
+                setLoading(false);
+                setAgentStatus('');
+            };
+
+            // Handle image upload
+            const handleImageUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const base64 = reader.result.split(',')[1];
+                    setMessages(prev => [...prev, {
+                        role: 'user',
+                        content: `[Uploaded: ${file.name}]`,
+                        timestamp: new Date(),
+                    }]);
+                    // Send with image
+                    fetch(`${API_BASE}/api/chat`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            message: input.trim() || `What is this place? Tell me about it.`,
+                            sessionId: SESSION_ID,
+                            language,
+                            imageData: { mimeType: file.type, data: base64 },
+                        }),
+                    })
+                        .then(r => r.json())
+                        .then(data => {
+                            const structured = data.structured || {};
+                            setMessages(prev => [...prev, {
+                                role: 'assistant',
+                                content: data.response,
+                                timestamp: new Date(),
+                                grounding: data.grounding,
+                                structured,
+                            }]);
+                            if (data.session?.profile) setProfile(data.session.profile);
+                        })
+                        .catch(err => {
+                            setMessages(prev => [...prev, {
+                                role: 'assistant',
+                                content: `Error: ${err.message}`,
+                                timestamp: new Date(),
+                            }]);
+                        });
+                };
+                reader.readAsDataURL(file);
+            };
+
+            // Render a single message
+            const renderMessage = (msg, idx) => {
+                const isUser = msg.role === 'user';
+
+                return (
+                    <div key={idx} className={`message-row ${msg.role}`}>
+                        <div className={`message-bubble ${msg.role}`}>
+                            <div
+                                dangerouslySetInnerHTML={{
+                                    __html: marked.parse(msg.content || '')
+                                }}
+                            />
+
+                            {/* Grounding Sources */}
+                            {msg.grounding && (
+                                <GroundingSources grounding={msg.grounding} t={t} />
+                            )}
+
+                            {/* Map — only on final confirmed itinerary */}
+                            {msg.structured?.show_map && msg.waypoints?.length >= 1 && (
+                                <TripMap waypoints={msg.waypoints} itinerary={msg.itinerary} mapsApiKey={mapsApiKey} />
+                            )}
+
+                            {/* Rich Itinerary Card */}
+                            {msg.itinerary && (
+                                <div className="itinerary-card">
+                                    <h3>{msg.itinerary.title}</h3>
+                                    {msg.itinerary.total_budget && (
+                                        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+                                            💰 Estimated Budget: <strong>{msg.itinerary.total_budget}</strong>
+                                        </div>
+                                    )}
+
+                                    {/* Travel Options */}
+                                    {msg.itinerary.travel_to_destination?.length > 0 && (
+                                        <div className="itin-travel-options">
+                                            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', marginBottom: '0.25rem' }}>🚆 Getting There</div>
+                                            {msg.itinerary.travel_to_destination.map((opt, i) => (
+                                                <div key={i} className={`travel-option ${opt.recommended ? 'recommended' : ''}`}>
+                                                    <span>{opt.mode === 'Train' ? '🚂' : opt.mode === 'Flight' ? '✈️' : opt.mode === 'Bus' ? '🚌' : '🚗'}</span>
+                                                    <span style={{ flex: 1 }}><strong>{opt.details || opt.mode}</strong> · {opt.duration} · {opt.cost}</span>
+                                                    {opt.recommended && <span className="badge">Best</span>}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {/* Day Cards */}
+                                    {msg.itinerary.days?.map((day, dIdx) => (
+                                        <div key={dIdx} className="day-card">
+                                            <div className="day-title">Day {day.day}{day.title ? `: ${day.title}` : ''}</div>
+                                            {day.description && <div className="day-desc">{day.description}</div>}
+                                            <div>
+                                                {day.places?.map((p, pIdx) => (
+                                                    <span key={pIdx} className="place-chip">{p}</span>
+                                                ))}
+                                            </div>
+
+                                            {/* Hotel */}
+                                            {day.accommodation && (
+                                                <div className="day-detail-row">
+                                                    <span className="icon">🏨</span>
+                                                    <span><strong>{day.accommodation.name}</strong> {day.accommodation.rating ? `★${day.accommodation.rating}` : ''} · {day.accommodation.cost || ''}</span>
+                                                </div>
+                                            )}
+
+                                            {/* Meals */}
+                                            {day.meals?.length > 0 && day.meals.map((meal, mIdx) => (
+                                                <div key={mIdx} className="day-detail-row">
+                                                    <span className="icon">{meal.type === 'Breakfast' ? '☕' : meal.type === 'Lunch' ? '🍛' : '🍽️'}</span>
+                                                    <span>{meal.type}: <strong>{meal.restaurant}</strong> {meal.rating ? `★${meal.rating}` : ''} {meal.specialty ? `· ${meal.specialty}` : ''} · {meal.cost || ''}</span>
+                                                </div>
+                                            ))}
+
+                                            {/* Transport */}
+                                            {day.local_transport && (
+                                                <div className="day-detail-row">
+                                                    <span className="icon">🚕</span>
+                                                    <span>{day.local_transport}</span>
+                                                </div>
+                                            )}
+
+                                            {/* Day Budget */}
+                                            {day.day_budget && (
+                                                <span className="day-budget-tag">💰 {day.day_budget}</span>
+                                            )}
+                                        </div>
+                                    ))}
+
+                                    {/* Essentials */}
+                                    {msg.itinerary.traveler_essentials && (
+                                        <div style={{ marginTop: '0.75rem', padding: '0.6rem', background: '#fffbeb', borderRadius: '8px', fontSize: '0.78rem' }}>
+                                            <strong>📋 Traveler Tips</strong>
+                                            {msg.itinerary.traveler_essentials.weather && <div style={{ marginTop: '0.3rem' }}>🌤️ {msg.itinerary.traveler_essentials.weather}</div>}
+                                            {msg.itinerary.traveler_essentials.packing_tips?.length > 0 && <div>🎒 Pack: {msg.itinerary.traveler_essentials.packing_tips.join(', ')}</div>}
+                                            {msg.itinerary.traveler_essentials.emergency_contacts && <div>📞 {msg.itinerary.traveler_essentials.emergency_contacts}</div>}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Download PDF Button — after confirmed itinerary */}
+                            {msg.itinerary && msg.structured?.show_map && (
+                                <div className="itinerary-actions">
+                                    <DownloadPDFButton itinerary={msg.itinerary} responseText={msg.content} profile={profile} />
+                                </div>
+                            )}
+
+                            {/* Speak button + Reply chips for assistant */}
+                            {!isUser && msg.content && (
+                                <button
+                                    onClick={() => speakText(msg.content)}
+                                    style={{
+                                        marginTop: '0.5rem', background: 'none', border: 'none',
+                                        cursor: 'pointer', fontSize: '0.8rem', color: 'var(--text-secondary)',
+                                        fontFamily: 'inherit'
+                                    }}
+                                    title="Listen"
+                                >
+                                    🔊 Listen
+                                </button>
+                            )}
+
+                            {/* Contextual Reply Chips */}
+                            {!isUser && msg.structured?.suggested_actions?.length > 0 && (
+                                <div className="reply-chips">
+                                    {msg.structured.suggested_actions.map((action, aIdx) => {
+                                        const chip = ACTION_CHIPS[action];
+                                        if (!chip) return null;
+                                        return (
+                                            <button key={aIdx} className="reply-chip" onClick={() => handleSend(chip.msg)}>
+                                                {chip.icon} {chip.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+
+                            <div className="message-time">
+                                {msg.timestamp?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="app-shell">
+                    {/* Header */}
+                    <header className="app-header">
+                        <div className="header-brand">
+                            <div className="logo">🏛️</div>
+                            <div>
+                                <h1>{t.title}</h1>
+                                <div className="subtitle">{t.subtitle}</div>
+                            </div>
+                        </div>
+                        <div className="header-actions">
+                            <button onClick={() => { setMessages([]); setProfile({ interests: [], pastTrips: [] }); localStorage.removeItem('apSessionId'); window.location.reload(); }} title={t.newChat} style={{ fontSize: '0.78rem' }}>
+                                🔄 {t.newChat}
+                            </button>
+                            <select value={language} onChange={e => setLanguage(e.target.value)}>
+                                <option value="en">English</option>
+                                <option value="te">తెలుగు</option>
+                            </select>
+                            <button onClick={() => setShowSidePanel(!showSidePanel)}>
+                                {showSidePanel ? '✕' : '☰'}
+                            </button>
+                        </div>
+                    </header>
+
+                    {/* Main Area */}
+                    <div className="main-area">
+                        {/* Chat Panel */}
+                        <div className="chat-panel">
+                            <div className="messages-container">
+                                {messages.length === 0 && (
+                                    <div className="welcome-container">
+                                        <div className="welcome-icon">🏛️</div>
+                                        <div className="welcome-title">{t.welcomeTitle}</div>
+                                        <div className="welcome-sub">{t.welcomeSub}</div>
+                                        <div className="welcome-chips">
+                                            {t.welcomeChips.map((chip, i) => (
+                                                <button key={i} className="welcome-chip" onClick={() => handleSend(chip.msg)}>
+                                                    {chip.icon} {chip.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {messages.map(renderMessage)}
+
+                                {loading && (
+                                    <div className="message-row assistant">
+                                        <div className="typing-wrap">
+                                            <div className="typing-dots">
+                                                <span></span><span></span><span></span>
+                                            </div>
+                                            <div className="typing-status">{agentStatus || t.thinking}</div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div ref={messagesEndRef} />
+                            </div>
+
+                            {/* Input */}
+                            <div className="input-bar">
+                                <div className="input-row">
+                                    <label className="icon-btn" title="Upload image" style={{ cursor: 'pointer' }}>
+                                        📎
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            style={{ display: 'none' }}
+                                            onChange={handleImageUpload}
+                                        />
+                                    </label>
+                                    <button
+                                        className={`icon-btn ${isRecording ? 'recording' : ''}`}
+                                        onClick={toggleRecording}
+                                        title={isRecording ? 'Stop recording' : 'Voice input'}
+                                    >
+                                        🎤
+                                    </button>
+                                    <input
+                                        type="text"
+                                        value={input}
+                                        onChange={e => setInput(e.target.value)}
+                                        onKeyDown={e => e.key === 'Enter' && !loading && handleSend()}
+                                        placeholder={t.placeholder}
+                                        disabled={loading}
+                                    />
+                                    <button
+                                        className="icon-btn send-btn"
+                                        onClick={() => handleSend()}
+                                        disabled={loading || !input.trim()}
+                                        title="Send"
+                                    >
+                                        ➤
+                                    </button>
+                                </div>
+                                <div className="quick-chips">
+                                    <button className="quick-chip" onClick={() => setInput('Hotels in Vizag under 3000')}>🏨 Budget hotels</button>
+                                    <button className="quick-chip" onClick={() => setInput("What's the weather in Vijayawada?")}>🌤️ Weather</button>
+                                    <button className="quick-chip" onClick={() => setInput('Suggest adventure spots in AP')}>🧗 Adventure</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Side Panel */}
+                        <div className={`side-panel ${showSidePanel ? '' : 'collapsed'}`}>
+                            <div className="panel-section">
+                                <h3>{t.profile}</h3>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+                                    <div className="profile-avatar">
+                                        {profile.name ? profile.name.charAt(0).toUpperCase() : '?'}
+                                    </div>
+                                    <div>
+                                        <div style={{ fontWeight: 600 }}>{profile.name || 'Guest'}</div>
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                            {profile.travelStyle || 'Explorer'}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="profile-field">
+                                    <span className="label">Language</span>
+                                    <span className="value">{language === 'te' ? 'Telugu' : 'English'}</span>
+                                </div>
+                                <div className="profile-field">
+                                    <span className="label">Budget Pref.</span>
+                                    <span className="value">{profile.budgetPreference || 'Not set'}</span>
+                                </div>
+                                <div className="profile-field">
+                                    <span className="label">Travel Style</span>
+                                    <span className="value">{profile.travelStyle || 'Not set'}</span>
+                                </div>
+                                <div className="profile-field">
+                                    <span className="label">Crew</span>
+                                    <span className="value">{profile.crewType ? profile.crewType.replace(/_/g, ' ') : 'Not set'}</span>
+                                </div>
+                                <div className="profile-field">
+                                    <span className="label">Food Pref.</span>
+                                    <span className="value">{profile.foodPreferences ? profile.foodPreferences.replace(/_/g, ' ') : 'Not set'}</span>
+                                </div>
+                                <div className="profile-field">
+                                    <span className="label">Starting From</span>
+                                    <span className="value">{profile.startingPoint || 'Not set'}</span>
+                                </div>
+                                <div className="profile-field">
+                                    <span className="label">Transport</span>
+                                    <span className="value">{profile.preferredTransport ? profile.preferredTransport.replace(/_/g, ' ') : 'Not set'}</span>
+                                </div>
+                                {profile.travelerAges?.length > 0 && (
+                                    <div className="profile-field">
+                                        <span className="label">Ages</span>
+                                        <span className="value">{profile.travelerAges.join(', ')}</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {profile.interests?.length > 0 && (
+                                <div className="panel-section">
+                                    <h3>Learned Interests</h3>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                                        {profile.interests.map((interest, i) => (
+                                            <span key={i} className="place-chip">{interest}</span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="panel-section">
+                                <h3>{t.analytics}</h3>
+                                <div className="stat-grid">
+                                    <div className="stat-card">
+                                        <div className="number">{messages.filter(m => m.role === 'user').length}</div>
+                                        <div className="label">Messages</div>
+                                    </div>
+                                    <div className="stat-card">
+                                        <div className="number">{messages.filter(m => m.grounding).length}</div>
+                                        <div className="label">Grounded</div>
+                                    </div>
+                                    <div className="stat-card">
+                                        <div className="number">{messages.filter(m => m.itinerary).length}</div>
+                                        <div className="label">Itineraries</div>
+                                    </div>
+                                    <div className="stat-card">
+                                        <div className="number">{profile.interests?.length || 0}</div>
+                                        <div className="label">Interests</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+
+                </div>
+            );
+        }
+
+        // ==========================================
+        // DOWNLOAD PDF BUTTON COMPONENT
+        // ==========================================
+        const DownloadPDFButton = ({ itinerary, responseText, profile }) => {
+            const [downloading, setDownloading] = useState(false);
+
+            const onClick = async () => {
+                setDownloading(true);
+                try {
+                    await handleDownloadPDF(itinerary, responseText, profile);
+                } catch (err) {
+                    console.error('PDF generation failed:', err);
+                    alert('Failed to generate PDF. Please try again.');
+                } finally {
+                    setDownloading(false);
+                }
+            };
+
+            return (
+                <button className="itin-action-btn download" onClick={onClick} disabled={downloading}>
+                    {downloading ? (
+                        <><span className="spinner"></span> Generating PDF...</>
+                    ) : (
+                        <>📥 Download PDF</>
+                    )}
+                </button>
+            );
+        };
+
+        // ==========================================
+        // GROUNDING SOURCES COMPONENT
+        // ==========================================
+        const GroundingSources = ({ grounding, t }) => {
+            const [open, setOpen] = useState(false);
+            const chunks = grounding.groundingChunks || [];
+            const searchEntry = grounding.searchEntryPoint;
+
+            if (!chunks.length && !searchEntry) return null;
+
+            return (
+                <div className="grounding-section">
+                    <button className="grounding-toggle" onClick={() => setOpen(!open)}>
+                        <span>🔍 {t.grounded}</span>
+                        <span style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▼</span>
+                    </button>
+                    {open && (
+                        <div className="grounding-sources">
+                            {searchEntry?.renderedContent && (
+                                <div dangerouslySetInnerHTML={{ __html: searchEntry.renderedContent }} />
+                            )}
+                            {chunks.map((chunk, i) => (
+                                chunk.web?.uri && (
+                                    <a key={i} href={chunk.web.uri} target="_blank" rel="noopener noreferrer">
+                                        🔗 {chunk.web.title || chunk.web.uri}
+                                    </a>
+                                )
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // ==========================================
+        // RENDER
+        // ==========================================
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
